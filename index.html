@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fashion AI — Catalogue Automatique</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --cream: #f5f0e8;
+    --dark: #1a1510;
+    --brown: #6b4c35;
+    --gold: #c9a96e;
+    --light-brown: #d4b896;
+    --glass: rgba(245,240,232,0.08);
+    --border: rgba(201,169,110,0.2);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--dark);
+    color: var(--cream);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grain texture overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 999;
+    opacity: 0.4;
+  }
+
+  /* Header */
+  header {
+    padding: 2rem 3rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    background: rgba(26,21,16,0.95);
+    backdrop-filter: blur(20px);
+    z-index: 100;
+  }
+
+  .logo {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.6rem;
+    font-weight: 300;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+
+  .logo span { font-style: italic; color: var(--cream); }
+
+  .header-tag {
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    color: var(--light-brown);
+    text-transform: uppercase;
+  }
+
+  /* Hero */
+  .hero {
+    padding: 5rem 3rem 3rem;
+    max-width: 900px;
+  }
+
+  .hero-label {
+    font-size: 0.6rem;
+    letter-spacing: 0.4em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .hero-label::before {
+    content: '';
+    display: block;
+    width: 2rem;
+    height: 1px;
+    background: var(--gold);
+  }
+
+  h1 {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(3rem, 6vw, 5rem);
+    font-weight: 300;
+    line-height: 1.1;
+    margin-bottom: 1.5rem;
+  }
+
+  h1 em {
+    font-style: italic;
+    color: var(--gold);
+  }
+
+  .hero-sub {
+    font-size: 0.75rem;
+    color: var(--light-brown);
+    letter-spacing: 0.1em;
+    line-height: 1.8;
+    max-width: 500px;
+  }
+
+  /* Main layout */
+  .app-container {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    min-height: calc(100vh - 200px);
+    border-top: 1px solid var(--border);
+    margin-top: 3rem;
+  }
+
+  /* Left panel - Upload */
+  .panel-left {
+    padding: 3rem;
+    border-right: 1px solid var(--border);
+  }
+
+  .panel-title {
+    font-size: 0.6rem;
+    letter-spacing: 0.35em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 2rem;
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+  }
+
+  .panel-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* Upload zone */
+  .upload-zone {
+    border: 1px dashed var(--border);
+    border-radius: 2px;
+    padding: 3rem 2rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 2rem;
+  }
+
+  .upload-zone::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at center, rgba(201,169,110,0.05) 0%, transparent 70%);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .upload-zone:hover::before,
+  .upload-zone.drag-over::before { opacity: 1; }
+
+  .upload-zone:hover,
+  .upload-zone.drag-over {
+    border-color: var(--gold);
+    border-style: solid;
+  }
+
+  .upload-zone.has-image {
+    padding: 0;
+    border-color: rgba(201,169,110,0.4);
+    border-style: solid;
+  }
+
+  .upload-icon {
+    font-size: 2rem;
+    margin-bottom: 1rem;
+    opacity: 0.4;
+  }
+
+  .upload-text {
+    font-size: 0.7rem;
+    letter-spacing: 0.15em;
+    color: var(--light-brown);
+    line-height: 2;
+  }
+
+  .upload-text strong {
+    display: block;
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.1rem;
+    font-weight: 300;
+    color: var(--cream);
+    letter-spacing: 0.2em;
+    margin-bottom: 0.5rem;
+  }
+
+  #fileInput { display: none; }
+
+  .preview-img {
+    width: 100%;
+    height: 300px;
+    object-fit: cover;
+    display: block;
+  }
+
+  /* Settings */
+  .settings-grid {
+    display: grid;
+    gap: 1.2rem;
+    margin-bottom: 2rem;
+  }
+
+  .field-group {
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  label {
+    font-size: 0.6rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--light-brown);
+  }
+
+  input[type="text"], textarea, select {
+    background: var(--glass);
+    border: 1px solid var(--border);
+    color: var(--cream);
+    padding: 0.75rem 1rem;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.05em;
+    width: 100%;
+    outline: none;
+    transition: border-color 0.2s;
+    border-radius: 1px;
+  }
+
+  input[type="text"]:focus,
+  textarea:focus,
+  select:focus { border-color: var(--gold); }
+
+  textarea { resize: vertical; min-height: 80px; line-height: 1.6; }
+
+  select option { background: #1a1510; }
+
+  /* Views checkboxes */
+  .views-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.8rem;
+  }
+
+  .view-option {
+    position: relative;
+  }
+
+  .view-option input[type="checkbox"] { display: none; }
+
+  .view-label {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 1rem 0.5rem;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 0.6rem;
+    letter-spacing: 0.15em;
+    color: var(--light-brown);
+  }
+
+  .view-icon { font-size: 1.2rem; opacity: 0.5; transition: opacity 0.2s; }
+
+  .view-option input:checked + .view-label {
+    border-color: var(--gold);
+    color: var(--gold);
+    background: rgba(201,169,110,0.05);
+  }
+
+  .view-option input:checked + .view-label .view-icon { opacity: 1; }
+
+  /* Generate button */
+  .btn-generate {
+    width: 100%;
+    padding: 1.1rem;
+    background: transparent;
+    border: 1px solid var(--gold);
+    color: var(--gold);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.4em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.3s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn-generate::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--gold);
+    transform: translateX(-100%);
+    transition: transform 0.3s ease;
+  }
+
+  .btn-generate:hover::before { transform: translateX(0); }
+  .btn-generate:hover { color: var(--dark); }
+  .btn-generate span { position: relative; z-index: 1; }
+
+  .btn-generate:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+  .btn-generate:disabled::before { display: none; }
+
+  /* Right panel - Results */
+  .panel-right {
+    padding: 3rem;
+    background: rgba(0,0,0,0.2);
+  }
+
+  .results-grid {
+    display: grid;
+    gap: 1.5rem;
+  }
+
+  .result-card {
+    border: 1px solid var(--border);
+    overflow: hidden;
+    position: relative;
+    animation: fadeUp 0.5s ease forwards;
+    opacity: 0;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .result-card:nth-child(2) { animation-delay: 0.1s; }
+  .result-card:nth-child(3) { animation-delay: 0.2s; }
+
+  .result-header {
+    padding: 0.8rem 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    background: rgba(0,0,0,0.3);
+  }
+
+  .result-tag {
+    font-size: 0.55rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+
+  .result-status {
+    font-size: 0.55rem;
+    letter-spacing: 0.15em;
+    color: var(--light-brown);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .status-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--gold);
+  }
+
+  .status-dot.loading {
+    animation: pulse 1s infinite;
+    background: var(--light-brown);
+  }
+
+  .status-dot.done { background: #7ec8a0; }
+  .status-dot.error { background: #c87e7e; }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.2; }
+  }
+
+  .result-image-wrap {
+    position: relative;
+    background: rgba(0,0,0,0.3);
+    min-height: 200px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .result-image-wrap img {
+    width: 100%;
+    height: auto;
+    display: block;
+    max-height: 400px;
+    object-fit: cover;
+  }
+
+  .loading-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    padding: 3rem;
+    color: var(--light-brown);
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+  }
+
+  .loading-bar {
+    width: 120px;
+    height: 1px;
+    background: var(--border);
+    overflow: hidden;
+  }
+
+  .loading-bar::after {
+    content: '';
+    display: block;
+    height: 100%;
+    background: var(--gold);
+    animation: loading 1.5s ease infinite;
+  }
+
+  @keyframes loading {
+    0% { width: 0; margin-left: 0; }
+    50% { width: 60%; margin-left: 20%; }
+    100% { width: 0; margin-left: 100%; }
+  }
+
+  .result-footer {
+    padding: 0.8rem 1rem;
+    display: flex;
+    gap: 0.8rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .btn-small {
+    padding: 0.4rem 0.8rem;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--light-brown);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.55rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-decoration: none;
+  }
+
+  .btn-small:hover {
+    border-color: var(--gold);
+    color: var(--gold);
+  }
+
+  /* Empty state */
+  .empty-state {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 1.5rem;
+    padding: 3rem;
+    opacity: 0.4;
+  }
+
+  .empty-glyph {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 5rem;
+    font-weight: 300;
+    color: var(--gold);
+    line-height: 1;
+  }
+
+  .empty-text {
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    color: var(--light-brown);
+    line-height: 2;
+    text-transform: uppercase;
+  }
+
+  /* Progress bar global */
+  .progress-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--brown), var(--gold));
+    transition: width 0.3s ease;
+    z-index: 1000;
+    display: none;
+  }
+
+  /* API key banner */
+  .api-banner {
+    background: rgba(201,169,110,0.08);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--gold);
+    padding: 1rem 1.5rem;
+    margin-bottom: 2rem;
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    color: var(--light-brown);
+    line-height: 1.8;
+  }
+
+  .api-banner strong { color: var(--gold); }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .app-container { grid-template-columns: 1fr; }
+    .panel-left { border-right: none; border-bottom: 1px solid var(--border); }
+    header { padding: 1.5rem; }
+    .hero { padding: 3rem 1.5rem 2rem; }
+    .panel-left, .panel-right { padding: 2rem 1.5rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="progress-bar" id="progressBar"></div>
+
+<header>
+  <div class="logo">Fashion <span>AI</span></div>
+  <div class="header-tag">Catalogue Generator — v1.0</div>
+</header>
+
+<section class="hero">
+  <div class="hero-label">Outil de génération automatique</div>
+  <h1>Mets en scène<br>tes <em>articles</em><br>en 3 angles</h1>
+  <p class="hero-sub">Dépose ta photo de vêtement — l'IA génère automatiquement les vues face, côté droit et dos sur un mannequin virtuel.</p>
+</section>
+
+<div class="app-container">
+  <!-- Left Panel -->
+  <div class="panel-left">
+    <div class="panel-title">Configuration</div>
+
+    <div class="api-banner">
+      <strong>2 étapes requises</strong><br>
+      ① Clé API sur <strong>aistudio.google.com</strong> → API Keys<br>
+      ② Déploie un worker sur <strong>workers.cloudflare.com</strong> (code fourni ci-dessous)
+    </div>
+
+    <div class="settings-grid">
+      <div class="field-group">
+        <label>Clé API Gemini (AIza...)</label>
+        <input type="text" id="apiKey" placeholder="AIzaSy..." autocomplete="off" />
+      </div>
+      <div class="field-group">
+        <label>URL Worker Cloudflare</label>
+        <input type="text" id="proxyUrl" placeholder="https://gemini-proxy.TON-NOM.workers.dev" autocomplete="off" />
+      </div>
+
+      <div class="field-group">
+        <label>Photo de l'article</label>
+        <div class="upload-zone" id="uploadZone">
+          <div id="uploadPlaceholder">
+            <div class="upload-icon">↑</div>
+            <div class="upload-text">
+              <strong>Déposer l'image</strong>
+              JPG, PNG · Cliquer ou glisser
+            </div>
+          </div>
+          <img class="preview-img" id="previewImg" style="display:none" />
+          <input type="file" id="fileInput" accept="image/*" />
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label>Description de l'article (optionnel)</label>
+        <textarea id="description" placeholder="Ex : ensemble marron chocolat crop top + pantalon large, bordures léopard..."></textarea>
+      </div>
+
+      <div class="field-group">
+        <label>Style du mannequin</label>
+        <select id="modelStyle">
+          <option value="fashion editorial model, neutral expression">Éditorial / Neutre</option>
+          <option value="street style model, casual pose">Street Style</option>
+          <option value="luxury fashion model, elegant pose">Luxe / Élégant</option>
+          <option value="sporty athletic model">Sporty / Décontracté</option>
+        </select>
+      </div>
+
+      <div class="field-group">
+        <label>Fond</label>
+        <select id="background">
+          <option value="pure white studio background">Blanc studio</option>
+          <option value="clean light grey studio background">Gris clair</option>
+          <option value="beige warm studio background">Beige chaud</option>
+          <option value="black studio background">Fond noir</option>
+          <option value="outdoor natural light background">Extérieur naturel</option>
+        </select>
+      </div>
+
+      <div class="field-group">
+        <label>Vues à générer</label>
+        <div class="views-grid">
+          <div class="view-option">
+            <input type="checkbox" id="view_front" checked />
+            <label class="view-label" for="view_front">
+              <span class="view-icon">⬛</span>
+              Face
+            </label>
+          </div>
+          <div class="view-option">
+            <input type="checkbox" id="view_side" checked />
+            <label class="view-label" for="view_side">
+              <span class="view-icon">◧</span>
+              Côté droit
+            </label>
+          </div>
+          <div class="view-option">
+            <input type="checkbox" id="view_back" checked />
+            <label class="view-label" for="view_back">
+              <span class="view-icon">⬜</span>
+              Dos
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-generate" id="generateBtn" disabled onclick="generateImages()">
+      <span>→ Générer le catalogue</span>
+    </button>
+  </div>
+
+  <!-- Right Panel -->
+  <div class="panel-right">
+    <div class="panel-title">Résultats</div>
+    <div id="resultsContainer">
+      <div class="empty-state">
+        <div class="empty-glyph">✦</div>
+        <div class="empty-text">
+          Configure et génère<br>tes visuels produit
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let uploadedImageBase64 = null;
+  let uploadedMimeType = 'image/jpeg';
+
+  // Upload handling
+  const uploadZone = document.getElementById('uploadZone');
+  const fileInput = document.getElementById('fileInput');
+  const previewImg = document.getElementById('previewImg');
+  const uploadPlaceholder = document.getElementById('uploadPlaceholder');
+  const generateBtn = document.getElementById('generateBtn');
+
+  uploadZone.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', e => handleFile(e.target.files[0]));
+
+  uploadZone.addEventListener('dragover', e => {
+    e.preventDefault();
+    uploadZone.classList.add('drag-over');
+  });
+  uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+  uploadZone.addEventListener('drop', e => {
+    e.preventDefault();
+    uploadZone.classList.remove('drag-over');
+    handleFile(e.dataTransfer.files[0]);
+  });
+
+  function handleFile(file) {
+    if (!file || !file.type.startsWith('image/')) return;
+    uploadedMimeType = file.type;
+    const reader = new FileReader();
+    reader.onload = e => {
+      const result = e.target.result;
+      uploadedImageBase64 = result.split(',')[1];
+      previewImg.src = result;
+      previewImg.style.display = 'block';
+      uploadPlaceholder.style.display = 'none';
+      uploadZone.classList.add('has-image');
+      checkReady();
+    };
+    reader.readAsDataURL(file);
+  }
+
+  document.getElementById('apiKey').addEventListener('input', checkReady);
+
+  function checkReady() {
+    const hasKey = document.getElementById('apiKey').value.trim().length > 10;
+    const hasProxy = document.getElementById('proxyUrl').value.trim().startsWith('http');
+    const hasImage = uploadedImageBase64 !== null;
+    generateBtn.disabled = !(hasKey && hasProxy && hasImage);
+  }
+  document.getElementById('proxyUrl') && document.getElementById('proxyUrl').addEventListener('input', checkReady);
+
+  // View prompts
+  const VIEW_PROMPTS = {
+    front: {
+      label: 'VUE FACE',
+      prompt: 'A professional fashion model wearing EXACTLY this outfit. Full body shot, facing the camera directly. Neutral expression. {modelStyle}. {background}. High-end fashion photography, perfect lighting, sharp details. Do not change the outfit design, colors or patterns.'
+    },
+    side: {
+      label: 'CÔTÉ DROIT',
+      prompt: 'A professional fashion model wearing EXACTLY this outfit. Full body shot, showing the RIGHT side profile. {modelStyle}. {background}. High-end fashion photography, perfect lighting. The right side of the outfit must be clearly visible. Do not change the outfit design, colors or patterns.'
+    },
+    back: {
+      label: 'VUE DOS',
+      prompt: 'A professional fashion model wearing EXACTLY this outfit. Full body shot, showing the BACK of the outfit. {modelStyle}. {background}. High-end fashion photography, perfect lighting. The back of the outfit must be clearly visible. Do not change the outfit design, colors or patterns.'
+    }
+  };
+
+  async function generateImages() {
+    const apiKey = document.getElementById('apiKey').value.trim();
+    const proxyUrl = document.getElementById('proxyUrl').value.trim();
+    const description = document.getElementById('description').value.trim();
+    const modelStyle = document.getElementById('modelStyle').value;
+    const background = document.getElementById('background').value;
+
+    const selectedViews = [];
+    if (document.getElementById('view_front').checked) selectedViews.push('front');
+    if (document.getElementById('view_side').checked) selectedViews.push('side');
+    if (document.getElementById('view_back').checked) selectedViews.push('back');
+
+    if (selectedViews.length === 0) {
+      alert('Sélectionne au moins une vue.');
+      return;
+    }
+
+    generateBtn.disabled = true;
+
+    // Progress bar
+    const progressBar = document.getElementById('progressBar');
+    progressBar.style.display = 'block';
+    progressBar.style.width = '5%';
+
+    // Build result cards
+    const container = document.getElementById('resultsContainer');
+    container.innerHTML = '';
+    const cards = {};
+    selectedViews.forEach((view, i) => {
+      const card = buildCard(VIEW_PROMPTS[view].label, i);
+      container.appendChild(card.el);
+      cards[view] = card;
+    });
+
+    const total = selectedViews.length;
+    let done = 0;
+
+    for (const view of selectedViews) {
+      const card = cards[view];
+      card.setStatus('loading', 'Génération...');
+
+      let promptText = VIEW_PROMPTS[view].prompt
+        .replace('{modelStyle}', modelStyle)
+        .replace('{background}', background);
+
+      if (description) {
+        promptText = `The outfit is: ${description}. ` + promptText;
+      }
+
+      try {
+        const imageUrl = await callGeminiAPI(apiKey, promptText, uploadedImageBase64, uploadedMimeType);
+        if (imageUrl) {
+          card.setImage(imageUrl);
+          card.setStatus('done', 'Terminé');
+        } else {
+          card.setStatus('error', 'Erreur');
+          card.setError('Aucune image retournée.');
+        }
+      } catch (err) {
+        card.setStatus('error', 'Erreur');
+        card.setError(err.message);
+      }
+
+      done++;
+      progressBar.style.width = `${10 + (done / total) * 88}%`;
+    }
+
+    progressBar.style.width = '100%';
+    setTimeout(() => {
+      progressBar.style.display = 'none';
+      progressBar.style.width = '0';
+    }, 600);
+
+    generateBtn.disabled = false;
+    checkReady();
+  }
+
+  async function callGeminiAPI(apiKey, prompt, imageBase64, mimeType) {
+    const proxyUrl = document.getElementById('proxyUrl').value.trim();
+
+    const geminiBody = {
+      contents: [{
+        parts: [
+          { inline_data: { mime_type: mimeType, data: imageBase64 } },
+          { text: prompt }
+        ]
+      }],
+      generationConfig: { responseModalities: ["TEXT", "IMAGE"] }
+    };
+
+    const response = await fetch(proxyUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ apiKey, ...geminiBody })
+    });
+
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.error?.message || `Erreur proxy ${response.status}`);
+    }
+
+    const data = await response.json();
+    const parts = data.candidates?.[0]?.content?.parts || [];
+
+    for (const part of parts) {
+      if (part.inline_data?.mime_type?.startsWith('image/')) {
+        return `data:${part.inline_data.mime_type};base64,${part.inline_data.data}`;
+      }
+    }
+    // Show text error if any
+    const textPart = parts.find(p => p.text);
+    if (textPart) throw new Error(textPart.text);
+    return null;
+  }
+
+  function buildCard(label, index) {
+    const el = document.createElement('div');
+    el.className = 'result-card';
+    el.style.animationDelay = `${index * 0.08}s`;
+
+    el.innerHTML = `
+      <div class="result-header">
+        <span class="result-tag">${label}</span>
+        <span class="result-status" id="status_${index}">
+          <span class="status-dot" id="dot_${index}"></span>
+          <span id="status_text_${index}">En attente</span>
+        </span>
+      </div>
+      <div class="result-image-wrap" id="imgWrap_${index}">
+        <div class="loading-placeholder" id="placeholder_${index}">
+          <div class="loading-bar"></div>
+          <span>En attente...</span>
+        </div>
+      </div>
+      <div class="result-footer" id="footer_${index}" style="display:none">
+        <a class="btn-small" id="dlBtn_${index}" download="fashion_${label.toLowerCase().replace(' ', '_')}.png">↓ Télécharger</a>
+      </div>
+    `;
+
+    return {
+      el,
+      setStatus(state, text) {
+        const dot = el.querySelector(`#dot_${index}`);
+        const txt = el.querySelector(`#status_text_${index}`);
+        const placeholder = el.querySelector(`#placeholder_${index}`);
+        dot.className = `status-dot ${state}`;
+        txt.textContent = text;
+        if (state === 'loading') {
+          placeholder.innerHTML = `<div class="loading-bar"></div><span>Génération en cours...</span>`;
+        }
+      },
+      setImage(src) {
+        const wrap = el.querySelector(`#imgWrap_${index}`);
+        wrap.innerHTML = `<img src="${src}" alt="${label}" />`;
+        const footer = el.querySelector(`#footer_${index}`);
+        footer.style.display = 'flex';
+        const dlBtn = el.querySelector(`#dlBtn_${index}`);
+        dlBtn.href = src;
+      },
+      setError(msg) {
+        const wrap = el.querySelector(`#imgWrap_${index}`);
+        wrap.innerHTML = `<div class="loading-placeholder" style="color:#c87e7e;opacity:1">${msg}</div>`;
+      }
+    };
+  }
+</script>
+</body>
+</html>
